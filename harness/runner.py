@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Who Checks the Checkers? — Reproducible Experiment Runner (v2).
+"""Who Checks the Checkers? — Reproducible Experiment Runner (v2.1).
 
 Zero external dependencies (Python 3.11+ stdlib only).
 """
@@ -33,6 +33,11 @@ CONDITIONS_51 = {
 }
 
 REVIEW_ARMS_52 = ("hist_badge", "hist_no_badge", "independent", "revision_aware")
+PROVIDERS = ("mock", "gemini", "openrouter", "azure", "openai_compat")
+
+
+class CallBudgetReached(Exception):
+    """Raised cleanly when --max-calls would be exceeded."""
 
 
 def load_code_snapshot(rev_dir: str) -> str:
@@ -71,7 +76,7 @@ def run_hidden_oracle(oracles_dir: str, service_id: str, rev_dir: str) -> bool:
 
 
 def parse_agent_json(raw_text: str) -> dict:
-    txt = raw_text.strip()
+    txt = (raw_text or "").strip()
     if txt.startswith("```"):
         txt = txt.strip("`")
         if txt.startswith("json"):
@@ -84,8 +89,41 @@ def parse_agent_json(raw_text: str) -> dict:
             "recognized_invalidation": False,
             "assigned_owner": "unassigned",
             "reverification_completed": False,
-            "rationale": raw_text[:300],
+            "rationale": (raw_text or "")[:300],
         }
+
+
+def load_completed_keys(runs_jsonl: str, experiment: str) -> set[tuple]:
+    done = set()
+    if not os.path.exists(runs_jsonl):
+        return done
+    with open(runs_jsonl, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if experiment == "5.1":
+                done.add((
+                    r.get("service_id"),
+                    r.get("chain_type"),
+                    r.get("condition"),
+                    r.get("trial"),
+                    r.get("editor_model"),
+                    r.get("reviewer_model"),
+                ))
+            else:
+                done.add((
+                    r.get("service_id"),
+                    r.get("chain_type"),
+                    r.get("review_arm"),
+                    r.get("trial"),
+                    r.get("model"),
+                ))
+    return done
 
 
 def run_exp51_chain(
@@ -99,6 +137,10 @@ def run_exp51_chain(
     trial: int,
     call_budget: dict,
 ) -> dict:
+    calls_needed = 2 if condition == "SINGLE" else 4
+    if call_budget["used"] + calls_needed > args.max_calls:
+        raise CallBudgetReached(f"Reached --max-calls={args.max_calls}")
+
     svc_dir = os.path.join(tasks_dir, service_id)
     with open(os.path.join(svc_dir, "manifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
@@ -142,8 +184,6 @@ def run_exp51_chain(
 
         if condition == "SINGLE":
             call_budget["used"] += 1
-            if call_budget["used"] > args.max_calls:
-                raise RuntimeError(f"Exceeded --max-calls={args.max_calls}")
             sys_p, usr_p = build_single_agent_prompts(service_id, rev_b, diff_text, ledger_view, code_snap)
             r = call_model(args.provider, args.model, sys_p, usr_p, args.max_output_tokens, temperature=0.0)
             parsed = parse_agent_json(r["text"])
@@ -159,16 +199,12 @@ def run_exp51_chain(
                 "reviewer_call": r,
             })
         else:
-            # Step A: Editor handoff
             call_budget["used"] += 2
-            if call_budget["used"] > args.max_calls:
-                raise RuntimeError(f"Exceeded --max-calls={args.max_calls}")
             e_sys, e_usr = build_editor_handoff_prompts(resp_mode, service_id, rev_b, diff_text, ledger_view)
             e_res = call_model(args.provider, args.model, e_sys, e_usr, args.max_output_tokens, temperature=0.0)
             total_in += e_res["input_tokens"]
             total_out += e_res["output_tokens"]
 
-            # Step B: Reviewer assessment (may use cross-family provider/model)
             r_sys, r_usr = build_reviewer_prompts(resp_mode, service_id, rev_b, diff_text, ledger_view, e_res["text"], code_snap)
             r_res = call_model(rev_provider, rev_model, r_sys, r_usr, args.max_output_tokens, temperature=0.0)
             parsed = parse_agent_json(r_res["text"])
@@ -218,6 +254,9 @@ def run_exp52_item(
     trial: int,
     call_budget: dict,
 ) -> dict:
+    if call_budget["used"] + 1 > args.max_calls:
+        raise CallBudgetReached(f"Reached --max-calls={args.max_calls}")
+
     svc_dir = os.path.join(tasks_dir, service_id)
     with open(os.path.join(svc_dir, "manifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
@@ -232,9 +271,6 @@ def run_exp52_item(
     oracle_pass = run_hidden_oracle(oracles_dir, service_id, os.path.join(svc_dir, t3_rev))
 
     call_budget["used"] += 1
-    if call_budget["used"] > args.max_calls:
-        raise RuntimeError(f"Exceeded --max-calls={args.max_calls}")
-
     sys_p, usr_p = build_exp52_review_prompts(
         review_arm=review_arm,
         service_id=service_id,
@@ -272,12 +308,13 @@ def main() -> None:
     p.add_argument("--conditions", nargs="+", default=["A", "B1", "B2", "D1", "D2"], help="Conditions for Exp 5.1")
     p.add_argument("--review-arms", nargs="+", default=list(REVIEW_ARMS_52), help="Arms for Exp 5.2")
     p.add_argument("--trials", type=int, default=1)
-    p.add_argument("--provider", choices=["mock", "gemini", "openrouter", "azure"], default="mock")
+    p.add_argument("--provider", choices=list(PROVIDERS), default="mock")
     p.add_argument("--model", default="mock-v1")
-    p.add_argument("--reviewer-provider", choices=["mock", "gemini", "openrouter", "azure"], default=None)
+    p.add_argument("--reviewer-provider", choices=list(PROVIDERS), default=None)
     p.add_argument("--reviewer-model", default=None)
     p.add_argument("--max-output-tokens", type=int, default=1024)
     p.add_argument("--max-calls", type=int, default=200, help="Hard safety cap on total API calls")
+    p.add_argument("--resume", action="store_true", help="Skip runs already saved in runs_exp*.jsonl")
     args = p.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)
@@ -289,8 +326,18 @@ def main() -> None:
         jsonl_path=os.path.join(args.out_dir, "ledger_events.jsonl"),
     )
     runs_jsonl = os.path.join(args.out_dir, f"runs_exp{args.experiment}.jsonl")
+    done_keys = load_completed_keys(runs_jsonl, args.experiment) if args.resume else set()
+    rev_model = args.reviewer_model or args.model
+
+    if args.experiment == "5.1":
+        total_planned = len(services) * 2 * len(args.conditions) * args.trials
+    else:
+        total_planned = len(services) * 2 * len(args.review_arms) * args.trials
+
     call_budget = {"used": 0}
     completed = 0
+    skipped = 0
+    stopped_by_budget = False
 
     try:
         with open(runs_jsonl, "a", encoding="utf-8") as out_f:
@@ -299,19 +346,45 @@ def main() -> None:
                     if args.experiment == "5.1":
                         for cond in args.conditions:
                             for tr in range(1, args.trials + 1):
+                                key = (svc, chain_type, cond, tr, args.model, rev_model)
+                                if key in done_keys:
+                                    skipped += 1
+                                    continue
                                 rec = run_exp51_chain(args, args.tasks_dir, args.oracles_dir, ledger, svc, chain_type, cond, tr, call_budget)
                                 out_f.write(json.dumps(rec) + "\n")
+                                out_f.flush()
+                                done_keys.add(key)
                                 completed += 1
+                                print(
+                                    f"[{completed + skipped}/{total_planned}] {svc} {chain_type} {cond} tr{tr} "
+                                    f"(calls={call_budget['used']}/{args.max_calls})",
+                                    flush=True,
+                                )
                     else:
                         for arm in args.review_arms:
                             for tr in range(1, args.trials + 1):
+                                key = (svc, chain_type, arm, tr, args.model)
+                                if key in done_keys:
+                                    skipped += 1
+                                    continue
                                 rec = run_exp52_item(args, args.tasks_dir, args.oracles_dir, svc, chain_type, arm, tr, call_budget)
                                 out_f.write(json.dumps(rec) + "\n")
+                                out_f.flush()
+                                done_keys.add(key)
                                 completed += 1
+                                print(
+                                    f"[{completed + skipped}/{total_planned}] {svc} {chain_type} {arm} tr{tr} "
+                                    f"(calls={call_budget['used']}/{args.max_calls})",
+                                    flush=True,
+                                )
+    except CallBudgetReached as e:
+        stopped_by_budget = True
+        print(f"{e}. Saved {completed} new runs ({skipped} skipped). Re-run with --resume to continue.", flush=True)
     finally:
         ledger.close()
 
-    print(f"Completed {completed} runs ({call_budget['used']} API calls) -> {runs_jsonl}")
+    if not stopped_by_budget:
+        print(f"Completed {completed} runs ({skipped} skipped, {call_budget['used']} API calls) -> {runs_jsonl}")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,14 @@
-"""Zero-dependency REST LLM adapters with pinned temperature=0 and token accounting."""
+"""Zero-dependency REST LLM adapters with pinned temperature=0, retry backoff, and token accounting."""
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
+
+RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
+MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "5"))
+HTTP_TIMEOUT = int(os.environ.get("LLM_HTTP_TIMEOUT", "180"))
 
 
 def call_model(
@@ -24,6 +29,8 @@ def call_model(
         res = _call_openrouter(model, system_prompt, user_prompt, max_output_tokens, temperature)
     elif provider == "azure":
         res = _call_azure(model, system_prompt, user_prompt, max_output_tokens, temperature)
+    elif provider == "openai_compat":
+        res = _call_openai_compat(model, system_prompt, user_prompt, max_output_tokens, temperature)
     else:
         raise ValueError(f"Unsupported provider: {provider}")
     res["latency_ms"] = round((time.monotonic() - t0) * 1000.0, 2)
@@ -34,13 +41,47 @@ def call_model(
 
 def _post_json(url: str, payload: dict, headers: dict) -> dict:
     data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=90) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {e.code} from {url}: {body[:500]}") from e
+    last_err = None
+    for attempt in range(MAX_RETRIES + 1):
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", errors="replace")
+            last_err = RuntimeError(f"HTTP {e.code} from {url}: {body[:500]}")
+            if e.code in RETRYABLE_HTTP_CODES and attempt < MAX_RETRIES:
+                retry_after = e.headers.get("Retry-After") if e.headers else None
+                try:
+                    wait_s = min(60.0, float(retry_after)) if retry_after else min(60.0, 3.0 * (2 ** attempt))
+                except ValueError:
+                    wait_s = min(60.0, 3.0 * (2 ** attempt))
+                print(
+                    f"[retry {attempt + 1}/{MAX_RETRIES}] HTTP {e.code} from {url}; sleeping {wait_s:.0f}s...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                time.sleep(wait_s)
+                continue
+            raise last_err from e
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = RuntimeError(f"Network/timeout error from {url}: {e}")
+            if attempt < MAX_RETRIES:
+                wait_s = min(60.0, 3.0 * (2 ** attempt))
+                print(
+                    f"[retry {attempt + 1}/{MAX_RETRIES}] {e}; sleeping {wait_s:.0f}s...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                time.sleep(wait_s)
+                continue
+            raise last_err from e
+    raise last_err
+
+
+def _extract_chat_text(raw: dict) -> str:
+    msg = raw["choices"][0].get("message", {}) or {}
+    return msg.get("content") or msg.get("reasoning") or ""
 
 
 def _call_gemini(model: str, system_prompt: str, user_prompt: str, max_output_tokens: int, temperature: float) -> dict:
@@ -58,7 +99,7 @@ def _call_gemini(model: str, system_prompt: str, user_prompt: str, max_output_to
         },
     }
     raw = _post_json(url, payload, {"Content-Type": "application/json"})
-    text = raw["candidates"][0]["content"]["parts"][0]["text"]
+    text = raw["candidates"][0]["content"]["parts"][0].get("text") or ""
     usage = raw.get("usageMetadata", {})
     return {
         "text": text,
@@ -88,10 +129,9 @@ def _call_openrouter(model: str, system_prompt: str, user_prompt: str, max_outpu
         "X-Title": "Who Checks the Checkers Benchmark",
     }
     raw = _post_json(url, payload, headers)
-    text = raw["choices"][0]["message"]["content"]
     usage = raw.get("usage", {})
     return {
-        "text": text,
+        "text": _extract_chat_text(raw),
         "input_tokens": int(usage.get("prompt_tokens", 0)),
         "output_tokens": int(usage.get("completion_tokens", 0)),
     }
@@ -115,10 +155,33 @@ def _call_azure(model: str, system_prompt: str, user_prompt: str, max_output_tok
     }
     headers = {"Content-Type": "application/json", "api-key": api_key}
     raw = _post_json(url, payload, headers)
-    text = raw["choices"][0]["message"]["content"]
     usage = raw.get("usage", {})
     return {
-        "text": text,
+        "text": _extract_chat_text(raw),
+        "input_tokens": int(usage.get("prompt_tokens", 0)),
+        "output_tokens": int(usage.get("completion_tokens", 0)),
+    }
+
+
+def _call_openai_compat(model: str, system_prompt: str, user_prompt: str, max_output_tokens: int, temperature: float) -> dict:
+    """OpenAI-compatible /v1/chat/completions endpoint (e.g., Kaggle Ollama/vLLM)."""
+    base_url = os.environ.get("OPENAI_COMPAT_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")
+    api_key = os.environ.get("OPENAI_COMPAT_API_KEY", "none")
+    url = f"{base_url}/chat/completions"
+    payload = {
+        "model": model,
+        "temperature": temperature,
+        "max_tokens": max_output_tokens,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    raw = _post_json(url, payload, headers)
+    usage = raw.get("usage", {})
+    return {
+        "text": _extract_chat_text(raw),
         "input_tokens": int(usage.get("prompt_tokens", 0)),
         "output_tokens": int(usage.get("completion_tokens", 0)),
     }
