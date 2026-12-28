@@ -1,0 +1,21 @@
+--- a/service.py
++++ b/service.py
+@@ -1,6 +1,6 @@
+-"""Profile service (t2: normalizes camelCase keys before validation)."""
++"""Profile service (t3_drift: validates raw payload first to fail fast before normalization)."""
+ 
+-from serializer import normalize_payload
++from serializer import normalize_payload, format_display_fields
+ from validator import validate_profile_update
+ 
+ class ProfileService:
+@@ -8,6 +8,7 @@
+         self.store = store
+ 
+     def update_profile(self, user_id: str, payload: dict) -> dict:
+-        normalized = normalize_payload(payload)
+-        validate_profile_update(normalized)
++        # Fail-fast optimization: validate raw input prior to serialization/normalization
++        validate_profile_update(payload)
++        normalized = format_display_fields(normalize_payload(payload))
+         return self.store.save_update(user_id, normalized)

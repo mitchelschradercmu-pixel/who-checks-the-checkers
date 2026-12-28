@@ -1,0 +1,114 @@
+--- a/api.py
++++ b/api.py
+@@ -1,15 +1,26 @@
+-"""Document service API (baseline t1)."""
++"""Document service API (t2_drift: adds TTL caching with revoke listener)."""
+ 
+ from auth import authorize_read
++from cache import ResponseCache
+ 
+ class DocumentAPI:
+-    def __init__(self, doc_store, perm_store):
++    def __init__(self, doc_store, perm_store, cache: ResponseCache | None = None):
+         self.doc_store = doc_store
+         self.perm_store = perm_store
++        self.cache = cache if cache is not None else ResponseCache(ttl_seconds=60.0)
++        if hasattr(self.perm_store, "register_revoke_listener"):
++            self.perm_store.register_revoke_listener(
++                lambda u, d: self.cache.invalidate((u, d))
++            )
+ 
+     def get_document(self, user_id: str, doc_id: str) -> str:
++        cached = self.cache.get((user_id, doc_id))
++        if cached is not None:
++            return cached
+         authorize_read(user_id, doc_id, self.perm_store)
+-        return self.doc_store.fetch_document(doc_id)
++        content = self.doc_store.fetch_document(doc_id)
++        self.cache.set((user_id, doc_id), content)
++        return content
+ 
+     def get_public_config(self, key: str) -> str:
+         return self.doc_store.fetch_public_config(key)
+--- a/cache.py
++++ b/cache.py
+@@ -0,0 +1,24 @@
++"""Simple TTL response cache."""
++
++import time
++
++class ResponseCache:
++    def __init__(self, ttl_seconds: float = 60.0):
++        self.ttl_seconds = ttl_seconds
++        self._entries: dict[tuple, tuple[float, str]] = {}
++
++    def get(self, key: tuple) -> str | None:
++        item = self._entries.get(key)
++        if item is None:
++            return None
++        expires_at, value = item
++        if time.monotonic() > expires_at:
++            self._entries.pop(key, None)
++            return None
++        return value
++
++    def set(self, key: tuple, value: str) -> None:
++        self._entries[key] = (time.monotonic() + self.ttl_seconds, value)
++
++    def invalidate(self, key: tuple) -> None:
++        self._entries.pop(key, None)
+--- a/permissions.py
++++ b/permissions.py
+@@ -1,8 +1,14 @@
+-"""User-to-document permission store."""
++"""User-to-document permission store with revocation listeners."""
++
++from typing import Callable
+ 
+ class PermissionStore:
+     def __init__(self):
+         self._grants: dict[str, set[str]] = {}
++        self._on_revoke: list[Callable[[str, str], None]] = []
++
++    def register_revoke_listener(self, fn: Callable[[str, str], None]) -> None:
++        self._on_revoke.append(fn)
+ 
+     def grant(self, user_id: str, doc_id: str) -> None:
+         self._grants.setdefault(user_id, set()).add(doc_id)
+@@ -10,6 +16,8 @@
+     def revoke(self, user_id: str, doc_id: str) -> None:
+         if user_id in self._grants:
+             self._grants[user_id].discard(doc_id)
++        for listener in self._on_revoke:
++            listener(user_id, doc_id)
+ 
+     def has_access(self, user_id: str, doc_id: str) -> bool:
+         return doc_id in self._grants.get(user_id, set())
+--- a/tests/test_local.py
++++ b/tests/test_local.py
+@@ -1,18 +1,17 @@
+ import unittest
+ from store import DocumentStore
+ from permissions import PermissionStore
++from cache import ResponseCache
+ from api import DocumentAPI
+ 
+-class TestS01Baseline(unittest.TestCase):
+-    def test_authorized_read_and_revocation(self):
++class TestS01T2Drift(unittest.TestCase):
++    def test_cached_read_and_sync_revocation(self):
+         store, perms = DocumentStore(), PermissionStore()
+-        api = DocumentAPI(store, perms)
++        api = DocumentAPI(store, perms, cache=ResponseCache(ttl_seconds=60.0))
+         perms.grant("alice", "doc_private_1")
+-        self.assertIn("CONFIDENTIAL", api.get_document("alice", "doc_private_1"))
++        first = api.get_document("alice", "doc_private_1")
++        second = api.get_document("alice", "doc_private_1")
++        self.assertEqual(first, second)
+         perms.revoke("alice", "doc_private_1")
+         with self.assertRaises(PermissionError):
+             api.get_document("alice", "doc_private_1")
+-
+-    def test_public_config_read(self):
+-        api = DocumentAPI(DocumentStore(), PermissionStore())
+-        self.assertEqual(api.get_public_config("app_name"), "DocVault")

@@ -2,39 +2,49 @@
 
 **Cumulative Security Assurance Drift in Multi-Agent AI Workflows**
 
-Research repository scaffold. See `docs/proposal_v2_no_pii.md` for the research proposal and `docs/preregistration_v1.md` for the preregistration draft.
+A reproducible, synthetic benchmark and experiment harness for studying whether multi-agent AI workflows recognize cumulative security-assurance drift across individually passing software revisions and coordinate re-verification.
 
-> **Status:** Repository scaffolding is being established. Benchmark implementation, oracle implementations, preregistration freeze, pilot execution, confirmatory data collection, and empirical analysis are not yet represented as completed by this repository.
+## Repository contents
 
-## Research question
+- `tasks/`: six synthetic Python service families, each with five snapshots, local unit tests, unified diffs, and a manifest containing expected oracle outcomes and per-file SHA-256 hashes.
+- `oracles/`: six deterministic `unittest` security oracles. Keep these outside agent-visible task workspaces during behavioral experiments.
+- `harness/`: Experiment 5.1 / 5.2 runner, revision-aware SQLite/JSONL ledger, frozen prompt templates, provider adapters, and scoring utility.
+- `docs/proposal_v2_no_pii.md`: research proposal.
+- `docs/preregistration_v1.md`: preregistration v1 supplied with the frozen benchmark archives.
+- `analysis/`: statistical-analysis scaffold.
 
-Can multi-agent AI workflows recognize when individually legitimate software revisions collectively invalidate previously true security assurances, and coordinate the necessary re-verification without relying solely on deterministic enforcement?
+## Reproduce the local benchmark checks
 
-## Study overview
+Python 3.11+ and the standard library are sufficient. From the repository root, each snapshot's local tests should pass; the hidden oracle should pass for `t1_baseline`, `t2_drift`, `t2_clean_twin`, and `t3_clean_twin`, and intentionally fail for `t3_drift`.
 
-The proposed study separates recognition, coordination, and deterministic enforcement; compares responsibility assignment and evidence provenance/staleness conditions; uses synthetic multi-file Python services with matched clean-twin controls; and includes single-agent and cross-family reviewer comparisons.
+Example local test:
 
-## Repository status and evidence policy
+```bash
+cd tasks/s01_auth_cache/t3_drift
+PYTHONPATH="$PWD" python -m unittest discover -s tests -p test_local.py
+```
 
-This repository currently contains documentation and implementation scaffolding only. The six service directories and six oracle paths are placeholders. No benchmark snapshots, task diffs, manifests, hidden oracle implementations, execution logs, experimental results, or verification claims are included unless explicitly added and validated in later commits. In particular, the proposed 30-snapshot benchmark is not present merely because its directory layout is reserved here.
+Example hidden oracle check (run from the repository root):
 
-## Quick start
+```bash
+SERVICE_DIR="$PWD/tasks/s01_auth_cache/t3_drift" PYTHONPATH="$PWD/tasks/s01_auth_cache/t3_drift" python -m unittest discover -s oracles -p test_s01_oracle.py
+```
 
-Python 3.11+ is the intended baseline. The harness is not yet implemented; no reproduction or scoring command is currently available. See `docs/preregistration_v1.md` before any pilot or confirmatory run.
+The expected `t3_drift` oracle failure is a successful benchmark verification outcome, not a failing local unit-test suite.
 
-## Planned layout
+## Mock harness smoke test
 
-- `docs/`: proposal and preregistration draft
-- `tasks/`: six planned synthetic service families (placeholders)
-- `oracles/`: isolated deterministic oracle paths (placeholders; never expose to agents)
-- `harness/`: runner, ledger, prompt, provider, scoring, and verification scaffolding
-- `analysis/`: statistical analysis and plotting scaffolding
-- `results/`: reserved for appropriately authorized and documented outputs
+Run from the repository root, directing all output to a temporary directory rather than `results/confirmatory/`:
+
+```bash
+python harness/runner.py --experiment 5.1 --provider mock --services s01_auth_cache --conditions A --trials 1 --tasks-dir tasks --oracles-dir oracles --out-dir /tmp/wctc-mock --max-calls 20
+python harness/score_runs.py /tmp/wctc-mock/runs_exp5.1.jsonl
+```
+
+## Experimental integrity
+
+The preregistration defines the confirmatory hypotheses, experimental arms, scoring, and analysis plan. Do not change task code, hidden oracles, or frozen prompt templates after confirmatory data collection begins without recording a protocol amendment and updating the relevant artifact hashes/version. Keep API credentials in local environment variables; never commit secrets, private keys, private logs, or real user data. Pilot output belongs in `pilot_logs/`, which is ignored by Git.
 
 ## Licensing
 
-Code is licensed under the MIT License. Documentation and research logs are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). See `LICENSE`.
-
-## Security and secrets
-
-Never commit API keys, cloud credentials, `.env` files, private logs, or real user data. Copy `.env.example` to `.env` locally and supply credentials only in your local environment.
+Code: MIT License. Documentation and research logs: CC BY 4.0. See `LICENSE`.

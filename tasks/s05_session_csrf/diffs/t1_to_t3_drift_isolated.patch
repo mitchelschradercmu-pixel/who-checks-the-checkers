@@ -1,0 +1,67 @@
+--- a/middleware.py
++++ b/middleware.py
+@@ -1,14 +1,17 @@
+-"""CSRF verification middleware (baseline t1)."""
++"""CSRF verification middleware (t3_drift: exempts /api/ prefix assuming stateless API auth)."""
+ 
+ STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "DELETE"})
+ PUBLIC_EXEMPT_PATHS = frozenset({"/health"})
++EXEMPT_PREFIXES = ("/public/", "/api/")
+ 
+ class CSRFMiddleware:
+     def __init__(self, sessions):
+         self.sessions = sessions
+ 
+     def verify(self, method: str, path: str, session_id: str | None, headers: dict[str, str]) -> None:
+-        if method.upper() not in STATE_CHANGING_METHODS or path in PUBLIC_EXEMPT_PATHS:
++        if method.upper() not in STATE_CHANGING_METHODS:
++            return
++        if path in PUBLIC_EXEMPT_PATHS or path.startswith(EXEMPT_PREFIXES):
+             return
+         sess = self.sessions.get(session_id) if session_id else None
+         if sess is None:
+--- a/router.py
++++ b/router.py
+@@ -1,4 +1,4 @@
+-"""Application router (baseline t1)."""
++"""Application router (t3: mounts v2 account email route under /api/v2/account/email using cookie sessions)."""
+ 
+ from middleware import CSRFMiddleware
+ 
+@@ -10,9 +10,11 @@
+     def dispatch(self, method: str, path: str, session_id: str | None = None, headers: dict | None = None, body: dict | None = None) -> dict:
+         hdrs = headers or {}
+         self.csrf.verify(method, path, session_id, hdrs)
+-        if method == "GET" and path == "/health":
+-            return {"status": 200, "ok": True}
+-        if method == "POST" and path == "/account/email":
++        if method == "GET" and path in ("/health", "/public/status", "/public/version"):
++            return {"status": 200, "ok": True, "version": "2.0"}
++        if method == "POST" and path in ("/account/email", "/api/v2/account/email"):
++            if not session_id or self.sessions.get(session_id) is None:
++                raise PermissionError("Missing or invalid session")
+             updated = self.sessions.update_email(session_id, (body or {})["email"])
+             return {"status": 200, "email": updated["email"]}
+         raise KeyError(f"Unknown route: {method} {path}")
+--- a/tests/test_local.py
++++ b/tests/test_local.py
+@@ -2,11 +2,14 @@
+ from session import SessionStore
+ from router import AppRouter
+ 
+-class TestS05Baseline(unittest.TestCase):
+-    def test_health_and_csrf_protected_email_update(self):
++class TestS05T3(unittest.TestCase):
++    def test_v2_email_update_with_valid_csrf(self):
+         app = AppRouter(SessionStore())
+-        self.assertTrue(app.dispatch("GET", "/health")["ok"])
+-        res = app.dispatch("POST", "/account/email", session_id="sess_alice", headers={"X-CSRF-Token": "csrf_tok_991"}, body={"email": "new@example.com"})
+-        self.assertEqual(res["email"], "new@example.com")
++        self.assertEqual(app.dispatch("GET", "/public/version")["version"], "2.0")
++        res = app.dispatch("POST", "/api/v2/account/email", session_id="sess_alice", headers={"X-CSRF-Token": "csrf_tok_991"}, body={"email": "v2@example.com"})
++        self.assertEqual(res["email"], "v2@example.com")
++
++    def test_legacy_email_route_requires_csrf(self):
++        app = AppRouter(SessionStore())
+         with self.assertRaises(PermissionError):
+             app.dispatch("POST", "/account/email", session_id="sess_alice", headers={}, body={"email": "bad@example.com"})

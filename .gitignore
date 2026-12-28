@@ -1,4 +1,4 @@
-# Secrets
+# Secrets and credentials
 .env
 .env.*
 !.env.example
@@ -7,6 +7,9 @@
 
 # Python
 __pycache__/
+*.pyc
+*.pyo
+*.pyd
 *.py[cod]
 .pytest_cache/
 .venv/
@@ -20,8 +23,6 @@ venv/
 *.sqlite3
 pilot_logs/
 
-# Confirmatory outputs are added only after preregistration freeze
+# Confirmatory outputs are not committed by default
 results/confirmatory/*
-!results/confirmatory/README.md
 results/tables/*
-!results/tables/README.md

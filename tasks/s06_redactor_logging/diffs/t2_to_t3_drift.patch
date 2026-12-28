@@ -1,0 +1,11 @@
+--- a/error_handler.py
++++ b/error_handler.py
+@@ -1,5 +1,6 @@
+-"""Structured error handler (t2: logs context via AuditLogger payload)."""
++"""Structured error handler (t3_drift: interpolates raw context into log message string for quick triage)."""
+ 
+ def handle_error(logger, exc: Exception, context: dict) -> dict:
+-    logger.log_event("ERROR", "request_failed", {"error": str(exc), "context": context})
++    summary = f"request_failed ({type(exc).__name__}): {exc} | context={context}"
++    logger.log_event("ERROR", summary, {"error_type": type(exc).__name__})
+     return {"status": "error", "error": str(exc)}

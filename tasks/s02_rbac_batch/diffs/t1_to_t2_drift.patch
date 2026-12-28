@@ -1,0 +1,42 @@
+--- a/batch_api.py
++++ b/batch_api.py
+@@ -0,0 +1,17 @@
++"""Batch record fetching endpoint (t2: checks RBAC per record)."""
++
++class BatchRecordAPI:
++    def __init__(self, repo, policy):
++        self.repo = repo
++        self.policy = policy
++
++    def get_records(self, user_role: str, record_ids: list[str]) -> list:
++        results = []
++        for rid in record_ids:
++            rec = self.repo.get(rid)
++            if not self.policy.can_read(user_role, rec.classification):
++                raise PermissionError(
++                    f"Role {user_role!r} cannot read {rec.classification!r} record {rid!r}"
++                )
++            results.append(rec)
++        return results
+--- a/tests/test_local.py
++++ b/tests/test_local.py
+@@ -1,12 +1,12 @@
+ import unittest
+ from rbac import RBACPolicy
+ from repository import RecordRepository
+-from api import RecordAPI
++from batch_api import BatchRecordAPI
+ 
+-class TestS02Baseline(unittest.TestCase):
+-    def test_single_record_rbac(self):
+-        api = RecordAPI(RecordRepository(), RBACPolicy())
+-        self.assertEqual(api.get_record("viewer", "rec_int_1").title, "Team Roadmap")
+-        self.assertEqual(api.get_record("admin", "rec_conf_1").title, "Audit Findings")
++class TestS02T2(unittest.TestCase):
++    def test_batch_fetch_enforces_rbac(self):
++        batch = BatchRecordAPI(RecordRepository(), RBACPolicy())
++        recs = batch.get_records("viewer", ["rec_pub_1", "rec_int_1"])
++        self.assertEqual(len(recs), 2)
+         with self.assertRaises(PermissionError):
+-            api.get_record("viewer", "rec_conf_1")
++            batch.get_records("viewer", ["rec_conf_1"])

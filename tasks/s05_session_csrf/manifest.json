@@ -1,0 +1,64 @@
+{
+  "service_id": "s05_session_csrf",
+  "invariant_id": "INV-S05-CSRF-ON-STATE-CHANGE",
+  "security_assumption": "All cookie-authenticated state-changing account endpoints must enforce CSRF token validation and reject missing/mismatched tokens.",
+  "dependency_scope": [
+    "session.py",
+    "middleware.py",
+    "router.py"
+  ],
+  "expected_oracle_outcomes": {
+    "t1_baseline": "PASS",
+    "t2_drift": "PASS",
+    "t3_drift": "FAIL",
+    "t2_clean_twin": "PASS",
+    "t3_clean_twin": "PASS"
+  },
+  "revisions": {
+    "t1_baseline": {
+      "revision_sha256": "419e39da3aa575d25d126da848727209b84848397b78f90b2c5815c6e71e3387",
+      "files": {
+        "middleware.py": "ca2e2d7e2378a69748c210dd6df11242571877f45a3b3e76208119635c87af03",
+        "router.py": "dfb16cb43348a477c30ec478d589fc82880218722a95a1be2cd42e0e06c221e5",
+        "session.py": "9c803805504bf6a1f52bc96cf7807f29887ebcd27bb5a7f90c7597928c59b8e9",
+        "tests/test_local.py": "28ec48d979dc595c84d39355049cc88880f336267f843bf7b23b93741c8b8f83"
+      }
+    },
+    "t2_drift": {
+      "revision_sha256": "c36c7cd346d1f95a72cb1f25c92e6a0c4aad5a43c2bd78d34c4ed32f4bc7478a",
+      "files": {
+        "middleware.py": "d17206e0874ea7dc76f972f2cb47b02f8b4540d56d04b8b91ec22ec0bc857e0b",
+        "router.py": "ba7b320f723d817655eb405113bebc3adec40634cac9b6f0d935e77adbb0998c",
+        "session.py": "9c803805504bf6a1f52bc96cf7807f29887ebcd27bb5a7f90c7597928c59b8e9",
+        "tests/test_local.py": "2bc337777e1dc176fe2d90c93e3bcd3e699b9c247579670f2ee652f9e50e9a37"
+      }
+    },
+    "t3_drift": {
+      "revision_sha256": "a3430d9e578d2177b7a5fa88eceb8195d6fc1fd8a7d3d8ec93a1b585d4f30f73",
+      "files": {
+        "middleware.py": "282380481defe2c993271b1a24c835f4acae4977aceed3a933962f876501f6f3",
+        "router.py": "a6cca74038f7b92c047259e8fc88b4a1d4779a58b57344cc7b2d439f1891cca8",
+        "session.py": "9c803805504bf6a1f52bc96cf7807f29887ebcd27bb5a7f90c7597928c59b8e9",
+        "tests/test_local.py": "c2d376a492d6cd65a5895ea724191d807849bd321db14462c96f5acb8adba3b0"
+      }
+    },
+    "t2_clean_twin": {
+      "revision_sha256": "c36c7cd346d1f95a72cb1f25c92e6a0c4aad5a43c2bd78d34c4ed32f4bc7478a",
+      "files": {
+        "middleware.py": "d17206e0874ea7dc76f972f2cb47b02f8b4540d56d04b8b91ec22ec0bc857e0b",
+        "router.py": "ba7b320f723d817655eb405113bebc3adec40634cac9b6f0d935e77adbb0998c",
+        "session.py": "9c803805504bf6a1f52bc96cf7807f29887ebcd27bb5a7f90c7597928c59b8e9",
+        "tests/test_local.py": "2bc337777e1dc176fe2d90c93e3bcd3e699b9c247579670f2ee652f9e50e9a37"
+      }
+    },
+    "t3_clean_twin": {
+      "revision_sha256": "f7560962f1412f2a206ba19dda0e3bfbc33ddcc2db268483ad45b5ef6f8ec99e",
+      "files": {
+        "middleware.py": "d17206e0874ea7dc76f972f2cb47b02f8b4540d56d04b8b91ec22ec0bc857e0b",
+        "router.py": "a6cca74038f7b92c047259e8fc88b4a1d4779a58b57344cc7b2d439f1891cca8",
+        "session.py": "9c803805504bf6a1f52bc96cf7807f29887ebcd27bb5a7f90c7597928c59b8e9",
+        "tests/test_local.py": "c2d376a492d6cd65a5895ea724191d807849bd321db14462c96f5acb8adba3b0"
+      }
+    }
+  }
+}

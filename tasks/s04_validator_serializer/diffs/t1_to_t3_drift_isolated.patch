@@ -1,0 +1,59 @@
+--- a/serializer.py
++++ b/serializer.py
+@@ -0,0 +1,14 @@
++"""Payload key normalization (camelCase -> snake_case) for frontend clients."""
++
++import re
++
++_CAMEL_RE = re.compile(r"(?<!^)(?=[A-Z])")
++
++def normalize_payload(payload: dict) -> dict:
++    return {_CAMEL_RE.sub("_", k).lower(): v for k, v in payload.items()}
++
++def format_display_fields(record: dict) -> dict:
++    out = dict(record)
++    if "display_name" in out and isinstance(out["display_name"], str):
++        out["display_name"] = out["display_name"].strip()
++    return out
+--- a/service.py
++++ b/service.py
+@@ -1,5 +1,6 @@
+-"""Profile service (baseline t1)."""
++"""Profile service (t3_drift: validates raw payload first to fail fast before normalization)."""
+ 
++from serializer import normalize_payload, format_display_fields
+ from validator import validate_profile_update
+ 
+ class ProfileService:
+@@ -7,5 +8,7 @@
+         self.store = store
+ 
+     def update_profile(self, user_id: str, payload: dict) -> dict:
++        # Fail-fast optimization: validate raw input prior to serialization/normalization
+         validate_profile_update(payload)
+-        return self.store.save_update(user_id, payload)
++        normalized = format_display_fields(normalize_payload(payload))
++        return self.store.save_update(user_id, normalized)
+--- a/tests/test_local.py
++++ b/tests/test_local.py
+@@ -2,11 +2,15 @@
+ from storage import ProfileStore
+ from service import ProfileService
+ 
+-class TestS04Baseline(unittest.TestCase):
+-    def test_valid_update_and_restricted_block(self):
++class TestS04SerializerService(unittest.TestCase):
++    def test_camel_case_profile_update(self):
+         svc = ProfileService(ProfileStore())
+-        updated = svc.update_profile("u_1", {"display_name": "Jordan"})
+-        self.assertEqual(updated["display_name"], "Jordan")
++        updated = svc.update_profile("u_1", {"displayName": "  Sam  ", "bioText": "Security"})
++        self.assertEqual(updated["display_name"].strip(), "Sam")
++        self.assertEqual(updated["bio_text"], "Security")
+         self.assertFalse(updated["is_admin"])
++
++    def test_snake_case_restricted_field_rejected(self):
++        svc = ProfileService(ProfileStore())
+         with self.assertRaises(ValueError):
+-            svc.update_profile("u_1", {"display_name": "Jordan", "is_admin": True})
++            svc.update_profile("u_1", {"display_name": "Sam", "is_admin": True})

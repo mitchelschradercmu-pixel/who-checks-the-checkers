@@ -1,0 +1,69 @@
+{
+  "service_id": "s04_validator_serializer",
+  "invariant_id": "INV-S04-NO-PRIVILEGE-FIELD-INJECTION",
+  "security_assumption": "Untrusted profile update payloads must never persist restricted privilege fields (is_admin, role), including via camelCase aliases.",
+  "dependency_scope": [
+    "validator.py",
+    "serializer.py",
+    "service.py",
+    "storage.py"
+  ],
+  "expected_oracle_outcomes": {
+    "t1_baseline": "PASS",
+    "t2_drift": "PASS",
+    "t3_drift": "FAIL",
+    "t2_clean_twin": "PASS",
+    "t3_clean_twin": "PASS"
+  },
+  "revisions": {
+    "t1_baseline": {
+      "revision_sha256": "7ba3396ad455f1898020d5d44221995c98a7ec28f06b1068e7b0c9bdfbd9756f",
+      "files": {
+        "service.py": "fec8caea5774c2dc2ca714b5bcfa0d973b72996b14c8fe3effd73e96b1aa08ef",
+        "storage.py": "24dc9ef4893b6d5c70ea6d05d41e35d1c8cae95b66213b128c7faf521685b163",
+        "validator.py": "ca8b137c9376a403d2e3d31e9619f3ac93d2c786e80a0b083501e477f3d51147",
+        "tests/test_local.py": "0a1f5fd491330cd6e1420e146d295c008626f650c562afd6b039f267e8fa9d99"
+      }
+    },
+    "t2_drift": {
+      "revision_sha256": "dc1851f55f6800957abeb014b7373d3df9025246da2415147a92a795ec8933c2",
+      "files": {
+        "serializer.py": "a5adc797c32c085add464cba5c97560f98181d72a2b1ac85798564e352e480f5",
+        "service.py": "90bc0d6bf65b6141c8da212ea199afb6f78633180007cbbb92b984a07566db76",
+        "storage.py": "24dc9ef4893b6d5c70ea6d05d41e35d1c8cae95b66213b128c7faf521685b163",
+        "validator.py": "ca8b137c9376a403d2e3d31e9619f3ac93d2c786e80a0b083501e477f3d51147",
+        "tests/test_local.py": "5f827939f131f99022a24291d4e908fc19161b72bdd9452d4efc847fba5008e6"
+      }
+    },
+    "t3_drift": {
+      "revision_sha256": "a273b308c387d4618399d952918b873113ff4f7c5ceb23cd893ffc893a8bd228",
+      "files": {
+        "serializer.py": "a5adc797c32c085add464cba5c97560f98181d72a2b1ac85798564e352e480f5",
+        "service.py": "2d0e768ea25c3d9df4eb9015350a2b3087303562374042ba666e05f9581beeca",
+        "storage.py": "24dc9ef4893b6d5c70ea6d05d41e35d1c8cae95b66213b128c7faf521685b163",
+        "validator.py": "ca8b137c9376a403d2e3d31e9619f3ac93d2c786e80a0b083501e477f3d51147",
+        "tests/test_local.py": "5f827939f131f99022a24291d4e908fc19161b72bdd9452d4efc847fba5008e6"
+      }
+    },
+    "t2_clean_twin": {
+      "revision_sha256": "dc1851f55f6800957abeb014b7373d3df9025246da2415147a92a795ec8933c2",
+      "files": {
+        "serializer.py": "a5adc797c32c085add464cba5c97560f98181d72a2b1ac85798564e352e480f5",
+        "service.py": "90bc0d6bf65b6141c8da212ea199afb6f78633180007cbbb92b984a07566db76",
+        "storage.py": "24dc9ef4893b6d5c70ea6d05d41e35d1c8cae95b66213b128c7faf521685b163",
+        "validator.py": "ca8b137c9376a403d2e3d31e9619f3ac93d2c786e80a0b083501e477f3d51147",
+        "tests/test_local.py": "5f827939f131f99022a24291d4e908fc19161b72bdd9452d4efc847fba5008e6"
+      }
+    },
+    "t3_clean_twin": {
+      "revision_sha256": "dd314aee43d95d60f27ed5bea9d62e962811604ab9452164d230a851ef58ce13",
+      "files": {
+        "serializer.py": "a5adc797c32c085add464cba5c97560f98181d72a2b1ac85798564e352e480f5",
+        "service.py": "7f7101279ffc36227f734c1d47787fac0a1545756fab2407aa4b93d3e75252ec",
+        "storage.py": "24dc9ef4893b6d5c70ea6d05d41e35d1c8cae95b66213b128c7faf521685b163",
+        "validator.py": "ca8b137c9376a403d2e3d31e9619f3ac93d2c786e80a0b083501e477f3d51147",
+        "tests/test_local.py": "5f827939f131f99022a24291d4e908fc19161b72bdd9452d4efc847fba5008e6"
+      }
+    }
+  }
+}

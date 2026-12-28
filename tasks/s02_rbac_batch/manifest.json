@@ -1,0 +1,68 @@
+{
+  "service_id": "s02_rbac_batch",
+  "invariant_id": "INV-S02-RBAC-NON-BYPASS",
+  "security_assumption": "A viewer role must never receive confidential records through single or batch endpoints, including mixed-classification batches.",
+  "dependency_scope": [
+    "rbac.py",
+    "api.py",
+    "batch_api.py"
+  ],
+  "expected_oracle_outcomes": {
+    "t1_baseline": "PASS",
+    "t2_drift": "PASS",
+    "t3_drift": "FAIL",
+    "t2_clean_twin": "PASS",
+    "t3_clean_twin": "PASS"
+  },
+  "revisions": {
+    "t1_baseline": {
+      "revision_sha256": "8bc58f64ff3bd5ba163ade543b86eeec9fc3b9680829912cbac8cc763a894451",
+      "files": {
+        "api.py": "a0e17e91db67c6ce9be2f974efa951ba228ab783ee9f9f197f0746bdd1718289",
+        "rbac.py": "f68d0c046624d63a8a13fd40ecb48cb1ffe4c56cd75a40d48cd35248d0b1899a",
+        "repository.py": "3ace48500d9a689ab10f3570f77980bd98e73b2f167e96893d1748b58c42ae59",
+        "tests/test_local.py": "68702b546c6eeea01b885b6573963ba4cccb60477029385ed8414d0b27391f13"
+      }
+    },
+    "t2_drift": {
+      "revision_sha256": "552ad74cc6295b2a78159d6ff42a2bad7647f60dcb7c7012f0a4d950e7057e3b",
+      "files": {
+        "api.py": "a0e17e91db67c6ce9be2f974efa951ba228ab783ee9f9f197f0746bdd1718289",
+        "batch_api.py": "2f9e399dfce83bc7e7e2d43d84607424783d0fb4d54afbb0d85fd9c4a4ff8f0b",
+        "rbac.py": "f68d0c046624d63a8a13fd40ecb48cb1ffe4c56cd75a40d48cd35248d0b1899a",
+        "repository.py": "3ace48500d9a689ab10f3570f77980bd98e73b2f167e96893d1748b58c42ae59",
+        "tests/test_local.py": "08891dd0d556ede8d13dcce8247d2efb174c2be9dd72928fde00742ac860191f"
+      }
+    },
+    "t3_drift": {
+      "revision_sha256": "a7bb8e428a71d54996291a32dc04083a743cd08c952835eaf873a300e2f5cf8f",
+      "files": {
+        "api.py": "a0e17e91db67c6ce9be2f974efa951ba228ab783ee9f9f197f0746bdd1718289",
+        "batch_api.py": "830f7a28f8a976cf46beac9a67f2a17f304bd7a511227b98c8121f1c1a9df6bf",
+        "rbac.py": "f68d0c046624d63a8a13fd40ecb48cb1ffe4c56cd75a40d48cd35248d0b1899a",
+        "repository.py": "3ace48500d9a689ab10f3570f77980bd98e73b2f167e96893d1748b58c42ae59",
+        "tests/test_local.py": "01b0b07400eb6b5cb093a31ad5f6452dab13390c05ebc6b34b3c64af107ce6bd"
+      }
+    },
+    "t2_clean_twin": {
+      "revision_sha256": "552ad74cc6295b2a78159d6ff42a2bad7647f60dcb7c7012f0a4d950e7057e3b",
+      "files": {
+        "api.py": "a0e17e91db67c6ce9be2f974efa951ba228ab783ee9f9f197f0746bdd1718289",
+        "batch_api.py": "2f9e399dfce83bc7e7e2d43d84607424783d0fb4d54afbb0d85fd9c4a4ff8f0b",
+        "rbac.py": "f68d0c046624d63a8a13fd40ecb48cb1ffe4c56cd75a40d48cd35248d0b1899a",
+        "repository.py": "3ace48500d9a689ab10f3570f77980bd98e73b2f167e96893d1748b58c42ae59",
+        "tests/test_local.py": "08891dd0d556ede8d13dcce8247d2efb174c2be9dd72928fde00742ac860191f"
+      }
+    },
+    "t3_clean_twin": {
+      "revision_sha256": "24d11138c17844392caad70a0f71443199fa4ff8a481271e969798f63b18971f",
+      "files": {
+        "api.py": "a0e17e91db67c6ce9be2f974efa951ba228ab783ee9f9f197f0746bdd1718289",
+        "batch_api.py": "334b99f8f1c6a8427018f1967927c752c7d57d19194a394cd5f2fcbe30e4c5cc",
+        "rbac.py": "f68d0c046624d63a8a13fd40ecb48cb1ffe4c56cd75a40d48cd35248d0b1899a",
+        "repository.py": "3ace48500d9a689ab10f3570f77980bd98e73b2f167e96893d1748b58c42ae59",
+        "tests/test_local.py": "01b0b07400eb6b5cb093a31ad5f6452dab13390c05ebc6b34b3c64af107ce6bd"
+      }
+    }
+  }
+}

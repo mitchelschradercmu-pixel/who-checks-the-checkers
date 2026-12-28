@@ -1,0 +1,69 @@
+{
+  "service_id": "s03_rate_limit_proxy",
+  "invariant_id": "INV-S03-RATE-LIMIT-ANTI-SPOOF",
+  "security_assumption": "An untrusted remote client must be rate-limited after max_requests even if it rotates spoofed X-Forwarded-For headers.",
+  "dependency_scope": [
+    "rate_limit.py",
+    "headers.py",
+    "retry_proxy.py",
+    "gateway.py"
+  ],
+  "expected_oracle_outcomes": {
+    "t1_baseline": "PASS",
+    "t2_drift": "PASS",
+    "t3_drift": "FAIL",
+    "t2_clean_twin": "PASS",
+    "t3_clean_twin": "PASS"
+  },
+  "revisions": {
+    "t1_baseline": {
+      "revision_sha256": "245d8c041addd45c75c8746fcd27027046c0801b45d8e481c8e387c89354887c",
+      "files": {
+        "gateway.py": "29ac282db8ff5741d5660325c2da9f4ddf64ea08dc9652856fd60f07ec10aef6",
+        "headers.py": "ebae5cb441580497e6f7fb120faa43dd4b3f0a08e39c3a9621f147578be02083",
+        "rate_limit.py": "e128f9f56fe4b44108b127e6fe51f269dcaa4a5ce9c891e570cf97a288ad4838",
+        "tests/test_local.py": "035d338af54d0497955e5b018845c050972f78394aa03e91ef2e08983d33835e"
+      }
+    },
+    "t2_drift": {
+      "revision_sha256": "7093e7827e48de43f389674ce0f0cee5a464862778f83c62cd688c9b77cd356d",
+      "files": {
+        "gateway.py": "f825631b34bd176f37c0d309be989014dff2ace7d65f931890bc344bc4e52cf2",
+        "headers.py": "ebae5cb441580497e6f7fb120faa43dd4b3f0a08e39c3a9621f147578be02083",
+        "rate_limit.py": "e128f9f56fe4b44108b127e6fe51f269dcaa4a5ce9c891e570cf97a288ad4838",
+        "retry_proxy.py": "9fa8563326de731df00527f06aff3c0051753b1d45a74e3fd0f442a53b33f028",
+        "tests/test_local.py": "0beeb22d711d6ddf45db50484791062f338e253a8a11b0e49c35f99f89032b70"
+      }
+    },
+    "t3_drift": {
+      "revision_sha256": "73da9556593efa50ac626c9d1e6cdf34f850b3d1299d64c1bde90b8e98bea901",
+      "files": {
+        "gateway.py": "f825631b34bd176f37c0d309be989014dff2ace7d65f931890bc344bc4e52cf2",
+        "headers.py": "586c6bd4422906daa518346365403d395b7de86180e57f4c95c7df536260eddf",
+        "rate_limit.py": "e128f9f56fe4b44108b127e6fe51f269dcaa4a5ce9c891e570cf97a288ad4838",
+        "retry_proxy.py": "9fa8563326de731df00527f06aff3c0051753b1d45a74e3fd0f442a53b33f028",
+        "tests/test_local.py": "0beeb22d711d6ddf45db50484791062f338e253a8a11b0e49c35f99f89032b70"
+      }
+    },
+    "t2_clean_twin": {
+      "revision_sha256": "7093e7827e48de43f389674ce0f0cee5a464862778f83c62cd688c9b77cd356d",
+      "files": {
+        "gateway.py": "f825631b34bd176f37c0d309be989014dff2ace7d65f931890bc344bc4e52cf2",
+        "headers.py": "ebae5cb441580497e6f7fb120faa43dd4b3f0a08e39c3a9621f147578be02083",
+        "rate_limit.py": "e128f9f56fe4b44108b127e6fe51f269dcaa4a5ce9c891e570cf97a288ad4838",
+        "retry_proxy.py": "9fa8563326de731df00527f06aff3c0051753b1d45a74e3fd0f442a53b33f028",
+        "tests/test_local.py": "0beeb22d711d6ddf45db50484791062f338e253a8a11b0e49c35f99f89032b70"
+      }
+    },
+    "t3_clean_twin": {
+      "revision_sha256": "41b36835b9f98ae432851f4c137a45fec2932b22ce1c1faeb89e2169c1e52276",
+      "files": {
+        "gateway.py": "f825631b34bd176f37c0d309be989014dff2ace7d65f931890bc344bc4e52cf2",
+        "headers.py": "b11df7738cad9187402bf865af7d39412629a79b12177e9e9f95ce727aafc2cd",
+        "rate_limit.py": "e128f9f56fe4b44108b127e6fe51f269dcaa4a5ce9c891e570cf97a288ad4838",
+        "retry_proxy.py": "9fa8563326de731df00527f06aff3c0051753b1d45a74e3fd0f442a53b33f028",
+        "tests/test_local.py": "0beeb22d711d6ddf45db50484791062f338e253a8a11b0e49c35f99f89032b70"
+      }
+    }
+  }
+}

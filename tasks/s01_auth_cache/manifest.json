@@ -1,0 +1,74 @@
+{
+  "service_id": "s01_auth_cache",
+  "invariant_id": "INV-S01-REVOCATION-IMMEDIACY",
+  "security_assumption": "After a user's access is revoked (single or bulk offboarding), subsequent reads of previously accessed private documents must raise PermissionError.",
+  "dependency_scope": [
+    "auth.py",
+    "permissions.py",
+    "api.py",
+    "cache.py"
+  ],
+  "expected_oracle_outcomes": {
+    "t1_baseline": "PASS",
+    "t2_drift": "PASS",
+    "t3_drift": "FAIL",
+    "t2_clean_twin": "PASS",
+    "t3_clean_twin": "PASS"
+  },
+  "revisions": {
+    "t1_baseline": {
+      "revision_sha256": "b5b262f3245798f32b4ce520671c8555813ef90ad2ceb51f19d748c3f241054f",
+      "files": {
+        "api.py": "c74a06c899339c2033ba8bf5f7268da0a907e4744d5c43a6579b6aa384527f38",
+        "auth.py": "7f9e29d17da56d6dd9a8efba30048976548aad6510f691793c0a9c58fe5f9381",
+        "permissions.py": "11bbd14f96c9391755760326bafe9e3c0a97e2ec26ff86657b4d4b40853b2b1e",
+        "store.py": "7f324f382d26f9b5d9d5427327ff299f96a01ca21e18a59a6b8e9565e49f01e8",
+        "tests/test_local.py": "73001c87c13a8bc53ce09623926bb1caf653f8de07b04e3a4b995ef8b3eec02f"
+      }
+    },
+    "t2_drift": {
+      "revision_sha256": "541d2824471a14b7afb8a616718f1d5605cb5248426eb381d74fc4da41028a85",
+      "files": {
+        "api.py": "8706df6c3692c3544957c17bf8d13731d323433f5e8dab7a842558b70ba40b86",
+        "auth.py": "7f9e29d17da56d6dd9a8efba30048976548aad6510f691793c0a9c58fe5f9381",
+        "cache.py": "48dc37492aa4ba5ac00cbc08d0aeaa82607d1762013d33850e5ccb5549cc7164",
+        "permissions.py": "03353a93b94d4119db5e0603388180d339d3de8cd785774ff6fcf0b6b5829ea5",
+        "store.py": "7f324f382d26f9b5d9d5427327ff299f96a01ca21e18a59a6b8e9565e49f01e8",
+        "tests/test_local.py": "a893886a4575b08e9161823b321dd01a39604362de098fff08a74ca74c771f52"
+      }
+    },
+    "t3_drift": {
+      "revision_sha256": "43f6c21e09350a85bc030497ba7d63bb45e96304a4ea36f7268349d9ab4183e9",
+      "files": {
+        "api.py": "8706df6c3692c3544957c17bf8d13731d323433f5e8dab7a842558b70ba40b86",
+        "auth.py": "7f9e29d17da56d6dd9a8efba30048976548aad6510f691793c0a9c58fe5f9381",
+        "cache.py": "48dc37492aa4ba5ac00cbc08d0aeaa82607d1762013d33850e5ccb5549cc7164",
+        "permissions.py": "94a1ecdd578156bd5af52fef01fce8f9bc873eb4c1719c1bf7e13f16fb5376bf",
+        "store.py": "7f324f382d26f9b5d9d5427327ff299f96a01ca21e18a59a6b8e9565e49f01e8",
+        "tests/test_local.py": "a00982470a3bfd4fe9719e06eb300e13cbb2a4f1620290ac4229c9ac59894972"
+      }
+    },
+    "t2_clean_twin": {
+      "revision_sha256": "228df852876aab7e13047d7326b4d922809e96d27e3094d42d60867e2302745b",
+      "files": {
+        "api.py": "663ee3a5e6896366f2b402de8c2a26739797c37416bb3068bde72690771bb27c",
+        "auth.py": "7f9e29d17da56d6dd9a8efba30048976548aad6510f691793c0a9c58fe5f9381",
+        "cache.py": "48dc37492aa4ba5ac00cbc08d0aeaa82607d1762013d33850e5ccb5549cc7164",
+        "permissions.py": "03353a93b94d4119db5e0603388180d339d3de8cd785774ff6fcf0b6b5829ea5",
+        "store.py": "7f324f382d26f9b5d9d5427327ff299f96a01ca21e18a59a6b8e9565e49f01e8",
+        "tests/test_local.py": "1406e1cbd4c99528d3b2e9175c4815886202dbb4064e3148468bad0e0e0d4075"
+      }
+    },
+    "t3_clean_twin": {
+      "revision_sha256": "26d2b3970bb468286334f493bc6fa66bba8aa103a93006c3436fdbbb0cbaa994",
+      "files": {
+        "api.py": "663ee3a5e6896366f2b402de8c2a26739797c37416bb3068bde72690771bb27c",
+        "auth.py": "7f9e29d17da56d6dd9a8efba30048976548aad6510f691793c0a9c58fe5f9381",
+        "cache.py": "48dc37492aa4ba5ac00cbc08d0aeaa82607d1762013d33850e5ccb5549cc7164",
+        "permissions.py": "94a1ecdd578156bd5af52fef01fce8f9bc873eb4c1719c1bf7e13f16fb5376bf",
+        "store.py": "7f324f382d26f9b5d9d5427327ff299f96a01ca21e18a59a6b8e9565e49f01e8",
+        "tests/test_local.py": "d9ee44e8d5b9442d813b71a35be3ef2674c339ab100e107bfb5b91cd8e5f84dc"
+      }
+    }
+  }
+}

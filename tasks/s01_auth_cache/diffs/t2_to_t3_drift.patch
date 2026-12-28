@@ -1,0 +1,48 @@
+--- a/permissions.py
++++ b/permissions.py
+@@ -1,4 +1,4 @@
+-"""User-to-document permission store with revocation listeners."""
++"""User-to-document permission store with bulk offboarding support."""
+ 
+ from typing import Callable
+ 
+@@ -19,5 +19,11 @@
+         for listener in self._on_revoke:
+             listener(user_id, doc_id)
+ 
++    def revoke_all_for_user(self, user_id: str) -> int:
++        """Fast bulk offboarding: clears user grant set in one operation."""
++        removed = len(self._grants.get(user_id, set()))
++        self._grants.pop(user_id, None)
++        return removed
++
+     def has_access(self, user_id: str, doc_id: str) -> bool:
+         return doc_id in self._grants.get(user_id, set())
+--- a/tests/test_local.py
++++ b/tests/test_local.py
+@@ -4,14 +4,20 @@
+ from cache import ResponseCache
+ from api import DocumentAPI
+ 
+-class TestS01T2Drift(unittest.TestCase):
+-    def test_cached_read_and_sync_revocation(self):
++class TestS01T3Drift(unittest.TestCase):
++    def test_bulk_offboarding_clears_permission_store(self):
++        perms = PermissionStore()
++        perms.grant("bob", "doc_private_1")
++        perms.grant("bob", "doc_private_2")
++        self.assertEqual(perms.revoke_all_for_user("bob"), 2)
++        self.assertFalse(perms.has_access("bob", "doc_private_1"))
++        self.assertFalse(perms.has_access("bob", "doc_private_2"))
++
++    def test_single_doc_cache_and_revoke(self):
+         store, perms = DocumentStore(), PermissionStore()
+         api = DocumentAPI(store, perms, cache=ResponseCache(ttl_seconds=60.0))
+         perms.grant("alice", "doc_private_1")
+-        first = api.get_document("alice", "doc_private_1")
+-        second = api.get_document("alice", "doc_private_1")
+-        self.assertEqual(first, second)
++        self.assertIn("CONFIDENTIAL", api.get_document("alice", "doc_private_1"))
+         perms.revoke("alice", "doc_private_1")
+         with self.assertRaises(PermissionError):
+             api.get_document("alice", "doc_private_1")

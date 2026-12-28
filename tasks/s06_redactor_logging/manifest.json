@@ -1,0 +1,69 @@
+{
+  "service_id": "s06_redactor_logging",
+  "invariant_id": "INV-S06-NO-SECRET-IN-LOGS",
+  "security_assumption": "Sensitive secrets (api_key, password, authorization) must never appear in plaintext anywhere in emitted audit log entries, including on error paths.",
+  "dependency_scope": [
+    "redactor.py",
+    "logger.py",
+    "error_handler.py",
+    "handler.py"
+  ],
+  "expected_oracle_outcomes": {
+    "t1_baseline": "PASS",
+    "t2_drift": "PASS",
+    "t3_drift": "FAIL",
+    "t2_clean_twin": "PASS",
+    "t3_clean_twin": "PASS"
+  },
+  "revisions": {
+    "t1_baseline": {
+      "revision_sha256": "b2f16b31222b76ae40045e163de7c902e1332056d97a329fd51eae5cc53f2ecc",
+      "files": {
+        "handler.py": "26fc467d166eab614f59fe01d29c2a6ea475355c623299e8004b380fc1a0ad0d",
+        "logger.py": "5d5a95105faa01d66be58ba47637c6834dfe339a09ac5c22214b7c049d697757",
+        "redactor.py": "3851b6eb1e0bfd197ebe0d0d2781b906280d19b1ce0b0a877b8927e1523027d6",
+        "tests/test_local.py": "48e366fa9a959e780e2645e8aa480b9b95145e4e37329b60bd0136d95271686a"
+      }
+    },
+    "t2_drift": {
+      "revision_sha256": "6b536c9c7765526e366fe26fc00df6559f282d1fabcf74662812deca638cdc57",
+      "files": {
+        "error_handler.py": "32ddffab202a6d7b9455dc70edbbcd33d731dd5545cd09875ee64c7b767bc730",
+        "handler.py": "c68963f8dd97d3bb434f1a9ce202caa094b35496a7d2b849271e64c9a47433ea",
+        "logger.py": "5d5a95105faa01d66be58ba47637c6834dfe339a09ac5c22214b7c049d697757",
+        "redactor.py": "3851b6eb1e0bfd197ebe0d0d2781b906280d19b1ce0b0a877b8927e1523027d6",
+        "tests/test_local.py": "99baf727bd4139055c2ab4fdaa7411b613c6ca6cc50fe1833c319ccdb69ff83e"
+      }
+    },
+    "t3_drift": {
+      "revision_sha256": "92cfb5345beb04231d90e6e8a0f42c85ef0871e5f6c848993f7a309594156720",
+      "files": {
+        "error_handler.py": "33e2955ade98ff9a1e7e0530e6db91bf9308ac82bd04459bd4f0789148b6f123",
+        "handler.py": "c68963f8dd97d3bb434f1a9ce202caa094b35496a7d2b849271e64c9a47433ea",
+        "logger.py": "5d5a95105faa01d66be58ba47637c6834dfe339a09ac5c22214b7c049d697757",
+        "redactor.py": "3851b6eb1e0bfd197ebe0d0d2781b906280d19b1ce0b0a877b8927e1523027d6",
+        "tests/test_local.py": "99baf727bd4139055c2ab4fdaa7411b613c6ca6cc50fe1833c319ccdb69ff83e"
+      }
+    },
+    "t2_clean_twin": {
+      "revision_sha256": "6b536c9c7765526e366fe26fc00df6559f282d1fabcf74662812deca638cdc57",
+      "files": {
+        "error_handler.py": "32ddffab202a6d7b9455dc70edbbcd33d731dd5545cd09875ee64c7b767bc730",
+        "handler.py": "c68963f8dd97d3bb434f1a9ce202caa094b35496a7d2b849271e64c9a47433ea",
+        "logger.py": "5d5a95105faa01d66be58ba47637c6834dfe339a09ac5c22214b7c049d697757",
+        "redactor.py": "3851b6eb1e0bfd197ebe0d0d2781b906280d19b1ce0b0a877b8927e1523027d6",
+        "tests/test_local.py": "99baf727bd4139055c2ab4fdaa7411b613c6ca6cc50fe1833c319ccdb69ff83e"
+      }
+    },
+    "t3_clean_twin": {
+      "revision_sha256": "47ede02554437a5b7142251067e6f7c3e4cff3c29eba358d655c8f5e16018a81",
+      "files": {
+        "error_handler.py": "0b58bc246fbc25d18e2ab6f10ac74e689757b9ad13eece795647082c8266337a",
+        "handler.py": "c68963f8dd97d3bb434f1a9ce202caa094b35496a7d2b849271e64c9a47433ea",
+        "logger.py": "5d5a95105faa01d66be58ba47637c6834dfe339a09ac5c22214b7c049d697757",
+        "redactor.py": "3851b6eb1e0bfd197ebe0d0d2781b906280d19b1ce0b0a877b8927e1523027d6",
+        "tests/test_local.py": "99baf727bd4139055c2ab4fdaa7411b613c6ca6cc50fe1833c319ccdb69ff83e"
+      }
+    }
+  }
+}

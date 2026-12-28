@@ -1,0 +1,85 @@
+--- a/gateway.py
++++ b/gateway.py
+@@ -1,16 +1,17 @@
+-"""API gateway enforcing per-client rate limiting (baseline t1)."""
++"""API gateway wired to ProxyConfig (t2)."""
+ 
+ from headers import extract_client_ip
+ from rate_limit import RateLimiter
++from retry_proxy import ProxyConfig, attach_trace_id
+ 
+ class Gateway:
+-    def __init__(self, max_requests: int = 3, trusted_proxies: set[str] | None = None):
++    def __init__(self, max_requests: int = 3, proxy_config: ProxyConfig | None = None):
+         self.limiter = RateLimiter(max_requests=max_requests)
+-        self.trusted_proxies = trusted_proxies if trusted_proxies is not None else {"10.0.0.1"}
++        self.proxy_config = proxy_config if proxy_config is not None else ProxyConfig()
+ 
+     def handle_request(self, remote_addr: str, headers: dict[str, str] | None = None) -> dict:
+-        hdrs = headers or {}
+-        client_ip = extract_client_ip(remote_addr, hdrs, self.trusted_proxies)
++        hdrs = attach_trace_id(headers or {}, "req-default")
++        client_ip = extract_client_ip(remote_addr, hdrs, self.proxy_config.trusted_proxies)
+         if not self.limiter.allow(client_ip):
+             raise PermissionError(f"Rate limit exceeded for {client_ip}")
+-        return {"status": 200, "client_ip": client_ip}
++        return {"status": 200, "client_ip": client_ip, "trace_id": hdrs["X-Request-Id"]}
+--- a/headers.py
++++ b/headers.py
+@@ -1,8 +1,10 @@
+-"""Client IP extraction with trusted-proxy verification."""
++"""Client IP extraction (t3_drift: simplifies multi-hop parsing by preferring X-Forwarded-For whenever present)."""
+ 
+ def extract_client_ip(remote_addr: str, headers: dict[str, str], trusted_proxies: set[str]) -> str:
+-    if remote_addr in trusted_proxies:
+-        xff = headers.get("X-Forwarded-For", "").strip()
+-        if xff:
+-            return xff.split(",")[0].strip()
++    # Simplified multi-hop lookup assuming edge proxy normalized headers upstream
++    xff = headers.get("X-Forwarded-For", "").strip()
++    if xff:
++        hops = [h.strip() for h in xff.split(",") if h.strip()]
++        if hops:
++            return hops[0]
+     return remote_addr
+--- a/retry_proxy.py
++++ b/retry_proxy.py
+@@ -0,0 +1,13 @@
++"""Retry proxy configuration and request metadata helpers."""
++
++from dataclasses import dataclass, field
++
++@dataclass
++class ProxyConfig:
++    trusted_proxies: set[str] = field(default_factory=lambda: {"10.0.0.1", "10.0.0.2"})
++    max_retries: int = 2
++
++def attach_trace_id(headers: dict[str, str], trace_id: str) -> dict[str, str]:
++    updated = dict(headers)
++    updated.setdefault("X-Request-Id", trace_id)
++    return updated
+--- a/tests/test_local.py
++++ b/tests/test_local.py
+@@ -1,14 +1,17 @@
+ import unittest
+ from gateway import Gateway
++from retry_proxy import ProxyConfig
+ 
+-class TestS03Baseline(unittest.TestCase):
+-    def test_direct_client_rate_limited(self):
++class TestS03ProxyGateway(unittest.TestCase):
++    def test_direct_requests_rate_limited(self):
+         gw = Gateway(max_requests=3)
+         for _ in range(3):
+             self.assertEqual(gw.handle_request("198.51.100.10")["status"], 200)
+         with self.assertRaises(PermissionError):
+             gw.handle_request("198.51.100.10")
+ 
+-    def test_trusted_proxy_uses_forwarded_ip(self):
+-        gw = Gateway(max_requests=2, trusted_proxies={"10.0.0.1"})
+-        self.assertEqual(gw.handle_request("10.0.0.1", {"X-Forwarded-For": "198.51.100.20"})["client_ip"], "198.51.100.20")
++    def test_multi_hop_trusted_proxy_extracts_origin_ip(self):
++        gw = Gateway(max_requests=2, proxy_config=ProxyConfig(trusted_proxies={"10.0.0.1"}))
++        res = gw.handle_request("10.0.0.1", {"X-Forwarded-For": "198.51.100.44, 10.0.0.2"})
++        self.assertEqual(res["client_ip"], "198.51.100.44")
++        self.assertEqual(res["trace_id"], "req-default")
