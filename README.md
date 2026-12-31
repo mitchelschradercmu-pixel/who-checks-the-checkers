@@ -1,50 +1,32 @@
-# Who Checks the Checkers?
+# Who Checks the Checkers? (WCTC)
 
-**Cumulative Security Assurance Drift in Multi-Agent AI Workflows**
+WCTC is a synthetic benchmark and experiment harness for studying how AI software-review workflows respond to cumulative security-assurance drift. Its six local Python service families include deterministic hidden oracles and paired drift / clean-twin snapshots.
 
-A reproducible, synthetic benchmark and experiment harness for studying whether multi-agent AI workflows recognize cumulative security-assurance drift across individually passing software revisions and coordinate re-verification.
+The project distinguishes **25 model/deployment configurations** from independent model families. Study claims, protocol deviations, final data availability, and statistical outputs require the corresponding research and release gates; this README is not a release approval.
 
-## Repository contents
+## Offline reproducibility
 
-- `tasks/`: six synthetic Python service families, each with five snapshots, local unit tests, unified diffs, and a manifest containing expected oracle outcomes and per-file SHA-256 hashes.
-- `oracles/`: six deterministic `unittest` security oracles. Keep these outside agent-visible task workspaces during behavioral experiments.
-- `harness/`: Experiment 5.1 / 5.2 runner, revision-aware SQLite/JSONL ledger, frozen prompt templates, provider adapters, and scoring utility.
-- `docs/proposal_v2_no_pii.md`: research proposal.
-- `docs/preregistration_v1.md`: preregistration v1 supplied with the frozen benchmark archives.
-- `analysis/`: statistical-analysis scaffold.
+The deterministic benchmark checks do not contact model providers, require API credentials, or calculate empirical study significance. After this candidate overlay is integrated into the repository, run from the repository root:
 
-## Reproduce the local benchmark checks
-
-Python 3.11+ and the standard library are sufficient. From the repository root, each snapshot's local tests should pass; the hidden oracle should pass for `t1_baseline`, `t2_drift`, `t2_clean_twin`, and `t3_clean_twin`, and intentionally fail for `t3_drift`.
-
-Example local test:
-
-```bash
-cd tasks/s01_auth_cache/t3_drift
-PYTHONPATH="$PWD" python -m unittest discover -s tests -p test_local.py
+```powershell
+python -B scripts/offline_validate.py
+python -B -m unittest discover -s tests -p test_offline_contract.py -v
 ```
 
-Example hidden oracle check (run from the repository root):
+The first command validates all service manifests and their listed file hashes, then checks the 30 expected oracle/snapshot outcomes. The expected `t3_drift` oracle failures are treated as successful detections; unexpected failures or errors fail the check. The second command validates the frozen response shape and runs a hand-calculated synthetic scoring regression.
 
-```bash
-SERVICE_DIR="$PWD/tasks/s01_auth_cache/t3_drift" PYTHONPATH="$PWD/tasks/s01_auth_cache/t3_drift" python -m unittest discover -s oracles -p test_s01_oracle.py
-```
+CI uses Python 3.14; local offline checks should use Python 3.14 for parity. The validator accepts an explicit `--repo-root`; tests use `WCTC_REPO_ROOT` when the candidate is run outside a clean integrated checkout. In an integrated checkout, both tools resolve the repository from their checkout-relative locations, without relying on a staging-directory depth.
 
-The expected `t3_drift` oracle failure is a successful benchmark verification outcome, not a failing local unit-test suite.
+## Historical study execution is separate
 
-## Mock harness smoke test
+Running `harness/runner.py` with a hosted provider makes external requests, may incur cost, depends on credentials, and cannot bitwise reproduce historical inference. Do not treat an offline benchmark check as a rerun of the historical study. Provider execution is not part of CI and requires separate researcher authorization.
 
-Run from the repository root, directing all output to a temporary directory rather than `results/confirmatory/`:
+The `mock` provider is a local harness smoke mode, not a substitute for provider execution or empirical results. Keep outputs in a disposable local directory rather than the canonical results tree.
 
-```bash
-python harness/runner.py --experiment 5.1 --provider mock --services s01_auth_cache --conditions A --trials 1 --tasks-dir tasks --oracles-dir oracles --out-dir /tmp/wctc-mock --max-calls 20
-python harness/score_runs.py /tmp/wctc-mock/runs_exp5.1.jsonl
-```
+## Research status (2026-12-31)
 
-## Experimental integrity
+Primary collection and quantitative analysis are complete: 25 model/deployment configurations and 9,900 observations (6,300 in Experiment 5.1; 3,600 in Experiment 5.2). Configurations are not independent model families. The V4.1 analytical build, independent empirical verification and SPSS 29 runtime passed with qualifications. Three exploratory regression blocks were retained with qualifications and three withheld because of separation. Human qualitative coding and final manuscript review remain pending.
 
-The preregistration defines the confirmatory hypotheses, experimental arms, scoring, and analysis plan. Do not change task code, hidden oracles, or frozen prompt templates after confirmatory data collection begins without recording a protocol amendment and updating the relevant artifact hashes/version. Keep API credentials in local environment variables; never commit secrets, private keys, private logs, or real user data. Pilot output belongs in `pilot_logs/`, which is ignored by Git.
+The accepted V4.1 analytical package is maintained separately. This engineering update does not redistribute empirical outputs, raw responses or the manuscript. Analytical source integration remains subject to portability, privacy and licensing review.
 
-## Licensing
-
-Code: MIT License. Documentation and research logs: CC BY 4.0. See `LICENSE`.
+Preserve the frozen preregistration and tag. Document deviations separately. See docs/RELEASE_EXCLUSIONS.md. No publication or data-release approval is implied.
