@@ -1,28 +1,70 @@
-# Secrets and credentials
+# Credentials and local provider configuration
 .env
 .env.*
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+.netrc
+credentials*.json
+service-account*.json
+secrets/
 
-# Python
+# Python and local runtime artifacts
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
 *.py[cod]
 .pytest_cache/
 .venv/
 venv/
-
-# Local databases and runtime artifacts
 *.db
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
-pilot_logs/
 
-# Confirmatory outputs are not committed by default
+# Private logs, chat exports, and local backups
+*.log
+logs/
+session_logs/
+private_logs/
+chat_exports/
+chat_archives/
+agent chat histroy archive/
+Google Gemini-*.md
+harness/providers.py.bak
+modal_vllm.py
+*.bak
+
+# Local machine configuration and path-bearing exports
+local_config/
+local_machine/
+local_paths/
+PowerShell_logs/
+
+# Unreviewed binaries, model weights, and archives
+*.exe
+*.dll
+*.so
+*.dylib
+*.bin
+*.pt
+*.pth
+*.gguf
+*.safetensors
+*.onnx
+*.zip
+*.7z
+*.rar
+
+# Private qualitative coding artifacts
+private_qualitative/
+qualitative_coding/private/
+*_coding_key.*
+*_coder_notes.*
+
+# Local or unapproved study output; public release requires an explicit allowlist
+pilot_logs/
 results/confirmatory/*
 results/tables/*
+results/local/*

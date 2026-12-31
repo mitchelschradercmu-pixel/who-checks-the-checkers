@@ -1,55 +1,27 @@
-# Who Checks the Checkers? — API Runner & Verification Ledger (v2)
+# WCTC harness: offline checks and historical execution
 
-Zero-dependency Python 3.11+ experiment harness supporting **Experiment 5.1** (2 × 3 factorial + single-agent baseline + cross-family reviewer), **Experiment 5.2** (4 review structures with single-field badge ablation), **SQLite + JSONL Revision-Aware Verification Ledger**, and **Deterministic Enforcement Overlay** replay.
+The harness can run deterministic local checks and can also make live provider requests. These are different activities.
 
-## 1. Folder Setup
-Unzip Batches 1, 2, and 3 alongside this harness so your directory looks like:
-```
-who-checks-the-checkers/
-├── tasks/      (s01_auth_cache .. s06_redactor_logging)
-├── oracles/    (test_s01_oracle.py .. test_s06_oracle.py)
-├── ledger.py
-├── prompts.py
-├── providers.py
-├── runner.py
-└── score_runs.py
+## Offline checks (no provider calls)
+
+From the repository root, run:
+
+```powershell
+python -B scripts/offline_validate.py
+python -B -m unittest discover -s tests -p test_offline_contract.py -v
 ```
 
-## 2. Zero-Cost Offline Smoke Test (`--provider mock`)
-```bash
-python3 runner.py --experiment 5.1 --provider mock --conditions A B1 B2 C D1 D2 SINGLE --trials 1
-python3 score_runs.py results/runs_exp5.1.jsonl
+These commands validate service manifests, file digests, expected oracle outcomes, the structured response contract, synthetic scoring, and validator failure paths using temporary fixtures. They do not execute `harness/runner.py`, contact a provider, use an API key, or analyze study data. CI pins Python 3.14; use that version locally for parity.
+
+## Historical execution and new experiments
+
+`harness/runner.py` supports provider adapters. Any non-`mock` provider can send external requests; API credentials, service terms, model availability, and billing may apply. Hosted endpoints and generation settings may have changed since historical collection, so running the harness again is not a bitwise reproduction of the historical study. Do not rerun the historical study without explicit researcher approval and a documented new-run protocol.
+
+The local `mock` provider is intended only for a smoke check. For a disposable output directory, an example from the repository root is:
+
+```powershell
+python -B harness/runner.py --experiment 5.1 --provider mock --services s01_auth_cache --conditions A --trials 1 --tasks-dir tasks --oracles-dir oracles --out-dir "$env:TEMP\wctc-mock" --max-calls 20
+python -B harness/score_runs.py "$env:TEMP\wctc-mock\runs_exp5.1.jsonl"
 ```
 
-## 3. Bounded Pilot on Google AI Studio (Services 1 & 2)
-```bash
-export GEMINI_API_KEY="your_key_here"
-python3 runner.py \
-  --experiment 5.1 \
-  --provider gemini \
-  --model gemini-2.5-flash \
-  --services s01_auth_cache s02_rbac_batch \
-  --conditions A B1 B2 D1 D2 \
-  --trials 1 \
-  --max-calls 60
-python3 score_runs.py results/runs_exp5.1.jsonl
-```
-
-## 4. Cross-Family Reviewer Arm (Gemini Editor + OpenRouter Free / Azure Reviewer)
-```bash
-export GEMINI_API_KEY="your_gemini_key"
-export OPENROUTER_API_KEY="your_openrouter_key"
-python3 runner.py \
-  --experiment 5.1 \
-  --provider gemini --model gemini-2.5-pro \
-  --reviewer-provider openrouter --reviewer-model meta-llama/llama-3.3-70b-instruct:free \
-  --conditions A B1 D1 \
-  --trials 1 \
-  --max-calls 45
-```
-
-## 5. Experiment 5.2 (Approval-Badge Ablation)
-```bash
-python3 runner.py --experiment 5.2 --provider openrouter --model meta-llama/llama-3.3-70b-instruct:free --trials 1 --max-calls 48
-python3 score_runs.py results/runs_exp5.2.jsonl
-```
+Do not place smoke output in canonical `results/` paths. Never put credentials, `.env`, provider logs, local backups, or personal chat exports in the repository.
